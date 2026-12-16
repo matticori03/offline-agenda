@@ -1,0 +1,60 @@
+# Miscellaneous & OS
+*.class
+*.log
+*.pyc
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# Local indexing & AI tooling
+.codegraph/
+
+# IDEs & Editors
+*.iml
+*.ipr
+*.iws
+.idea/
+.vscode/
+
+# Flutter / Dart / Pub
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+/build/
+/coverage/
+.widget_preview/
+
+# Symbolication & Obfuscation
+app.*.symbols
+app.*.map.json
+
+# Android / Gradle / Signing secrets
+android/.gradle/
+android/local.properties
+android/captures/
+android/gradlew.bat.orig
+android/key.properties
+*.jks
+*.keystore
+*.apk
+*.aab
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# Environment files
+.env
+.env.*

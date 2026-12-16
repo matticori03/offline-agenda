@@ -1,0 +1,344 @@
+import 'dart:async';
+import 'dart:ui';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/models/handwriting.dart';
+import '../services/digital_ink_service.dart';
+import 'handwriting_pad_dialog.dart';
+
+/// Direct in-place handwriting canvas overlay for S Pen / single-finger writing.
+///
+/// Strokes are drawn live over the child content; after 1.1s of pen inactivity
+/// they commit either to typed text ([HandwritingMode.convertToText]) or to a
+/// cropped inline ink block ([HandwritingMode.keepInk]) with zero modal popups.
+class DirectInkOverlay extends StatefulWidget {
+  const DirectInkOverlay({
+    super.key,
+    required this.mode,
+    required this.writeWithFinger,
+    required this.readOnly,
+    required this.inkColorValue,
+    required this.inkStrokeWidth,
+    required this.builder,
+    required this.onCommitText,
+    required this.onCommitInkBlock,
+    this.onBackgroundRecognized,
+  });
+
+  final HandwritingMode mode;
+  final bool writeWithFinger;
+  final bool readOnly;
+  final int inkColorValue;
+  final double inkStrokeWidth;
+  final Widget Function(BuildContext context, bool isDrawing) builder;
+  final Future<void> Function(String text) onCommitText;
+  final Future<void> Function(HandwritingStrokeBlock block) onCommitInkBlock;
+  final Future<void> Function(String blockId, String recognizedText)?
+      onBackgroundRecognized;
+
+  @override
+  State<DirectInkOverlay> createState() => _DirectInkOverlayState();
+}
+
+class _DirectInkOverlayState extends State<DirectInkOverlay> {
+  static const Uuid _uuid = Uuid();
+
+  final GlobalKey _overlayKey = GlobalKey();
+  final Set<int> _activePointers = {};
+  final List<InkStroke> _strokes = [];
+  List<InkPoint> _currentPoints = [];
+  int? _activePointer;
+  Offset? _downPos;
+  bool _isDrawing = false;
+  bool _isRecognizing = false;
+  Timer? _commitTimer;
+
+  @override
+  void dispose() {
+    _commitTimer?.cancel();
+    super.dispose();
+  }
+
+  bool _isStylus(PointerEvent event) =>
+      event.kind == PointerDeviceKind.stylus ||
+      event.kind == PointerDeviceKind.invertedStylus;
+
+  bool _canDraw(PointerEvent event) {
+    if (widget.readOnly || widget.mode == HandwritingMode.disabled) {
+      return false;
+    }
+    if (_isStylus(event)) return true;
+    return widget.writeWithFinger && _activePointers.length <= 1;
+  }
+
+  void _onPointerDown(PointerDownEvent event) {
+    _activePointers.add(event.pointer);
+    if (!_canDraw(event)) {
+      // Multi-finger touch cancels single-finger drawing cleanly to allow scroll.
+      if (!widget.readOnly && _activePointers.length > 1 && _activePointer != null) {
+        setState(() {
+          _activePointer = null;
+          _downPos = null;
+          _currentPoints = [];
+          _isDrawing = _strokes.isNotEmpty;
+        });
+      }
+      return;
+    }
+
+    _commitTimer?.cancel();
+    _activePointer = event.pointer;
+    _downPos = event.localPosition;
+    _currentPoints = [
+      InkPoint(
+        x: event.localPosition.dx,
+        y: event.localPosition.dy,
+        pressure: event.pressure > 0 ? event.pressure : 0.5,
+        timestampMs: DateTime.now().millisecondsSinceEpoch,
+      ),
+    ];
+  }
+
+  void _onPointerMove(PointerMoveEvent event) {
+    if (event.pointer != _activePointer) return;
+    final down = _downPos;
+    if (down == null) return;
+
+    final movedFarEnough = (event.localPosition - down).distance > 8.0;
+    setState(() {
+      if (movedFarEnough) {
+        _isDrawing = true;
+      }
+      _currentPoints = [
+        ..._currentPoints,
+        InkPoint(
+          x: event.localPosition.dx,
+          y: event.localPosition.dy,
+          pressure: event.pressure > 0 ? event.pressure : 0.5,
+          timestampMs: DateTime.now().millisecondsSinceEpoch,
+        ),
+      ];
+    });
+  }
+
+  void _onPointerEnd(PointerEvent event) {
+    _activePointers.remove(event.pointer);
+    if (event.pointer != _activePointer) return;
+
+    final wasDrawing = _isDrawing;
+    final pts = _currentPoints;
+    _activePointer = null;
+    _downPos = null;
+
+    if (wasDrawing && pts.length >= 2) {
+      setState(() {
+        _strokes.add(
+          InkStroke(
+            points: pts,
+            colorValue: widget.inkColorValue,
+            strokeWidth: widget.inkStrokeWidth,
+          ),
+        );
+        _currentPoints = [];
+      });
+      _commitTimer?.cancel();
+      _commitTimer = Timer(const Duration(milliseconds: 1400), _commitStrokes);
+    } else {
+      setState(() {
+        _currentPoints = [];
+        _isDrawing = _strokes.isNotEmpty;
+      });
+    }
+  }
+
+  Future<void> _commitStrokes() async {
+    if (_strokes.isEmpty || !mounted) return;
+
+    final committed = List<InkStroke>.from(_strokes);
+    final size = _overlayKey.currentContext?.size ?? const Size(320, 180);
+
+    setState(() {
+      _strokes.clear();
+      _currentPoints = [];
+      _isDrawing = false;
+    });
+
+    if (widget.mode == HandwritingMode.convertToText) {
+      setState(() => _isRecognizing = true);
+      final res = await DigitalInkService.recognizeStrokes(
+        committed,
+        writingWidth: size.width,
+        writingHeight: size.height,
+      );
+      if (!mounted) return;
+      setState(() => _isRecognizing = false);
+
+      final text = res.text.trim();
+      if (res.isSuccess && text.isNotEmpty) {
+        await widget.onCommitText(text);
+        return;
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 2),
+          content: Text(
+            res.errorMessage ??
+                'Testo non riconosciuto: salvato come calligrafia.',
+          ),
+        ),
+      );
+      // Fallback to keeping the ink block so strokes are never lost.
+    }
+
+    final cropped = _cropVertically(committed, size.width);
+    final block = HandwritingStrokeBlock(
+      id: _uuid.v4(),
+      strokes: cropped.strokes,
+      recognizedText: '',
+      canvasWidth: cropped.width,
+      canvasHeight: cropped.height,
+      createdAt: DateTime.now(),
+    );
+    await widget.onCommitInkBlock(block);
+
+    // Run OCR silently in background so global search indexes handwritten notes.
+    final bg = await DigitalInkService.recognizeStrokes(
+      committed,
+      writingWidth: size.width,
+      writingHeight: size.height,
+    );
+    final rec = bg.text.trim();
+    if (bg.isSuccess && rec.isNotEmpty && widget.onBackgroundRecognized != null) {
+      await widget.onBackgroundRecognized!(block.id, rec);
+    }
+  }
+
+  ({List<InkStroke> strokes, double width, double height}) _cropVertically(
+    List<InkStroke> strokes,
+    double canvasWidth,
+  ) {
+    var minY = double.infinity;
+    var maxY = double.negativeInfinity;
+    for (final s in strokes) {
+      for (final p in s.points) {
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      }
+    }
+    if (!minY.isFinite || !maxY.isFinite) {
+      return (strokes: strokes, width: canvasWidth, height: 80.0);
+    }
+
+    const pad = 10.0;
+    final shiftY = minY - pad;
+    final rawHeight = (maxY - minY) + pad * 2;
+    final height = rawHeight.clamp(48.0, 220.0);
+
+    final shifted = [
+      for (final s in strokes)
+        InkStroke(
+          colorValue: s.colorValue,
+          strokeWidth: s.strokeWidth,
+          points: [
+            for (final p in s.points)
+              InkPoint(
+                x: p.x,
+                y: p.y - shiftY,
+                pressure: p.pressure,
+                timestampMs: p.timestampMs,
+              ),
+          ],
+        ),
+    ];
+
+    return (
+      strokes: shifted,
+      width: canvasWidth > 40 ? canvasWidth : 320.0,
+      height: height,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canWrite = !widget.readOnly && widget.mode != HandwritingMode.disabled;
+    final drawDevices = widget.writeWithFinger
+        ? const {
+            PointerDeviceKind.stylus,
+            PointerDeviceKind.invertedStylus,
+            PointerDeviceKind.touch,
+          }
+        : const {
+            PointerDeviceKind.stylus,
+            PointerDeviceKind.invertedStylus,
+          };
+
+    Widget content = Stack(
+      children: [
+        widget.builder(context, _isDrawing),
+        if (_isDrawing || _strokes.isNotEmpty)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: InkStrokesPainter(
+                  strokes: [
+                    ..._strokes,
+                    if (_isDrawing && _currentPoints.isNotEmpty)
+                      InkStroke(
+                        points: _currentPoints,
+                        colorValue: widget.inkColorValue,
+                        strokeWidth: widget.inkStrokeWidth,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        if (_isRecognizing)
+          const Positioned(
+            right: 8,
+            top: 6,
+            child: IgnorePointer(
+              child: SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          ),
+      ],
+    );
+
+    if (canWrite) {
+      content = RawGestureDetector(
+        behavior: HitTestBehavior.translucent,
+        gestures: <Type, GestureRecognizerFactory>{
+          PanGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<PanGestureRecognizer>(
+            () => PanGestureRecognizer(supportedDevices: drawDevices),
+            (instance) {
+              instance
+                ..onStart = (_) {}
+                ..onUpdate = (_) {}
+                ..onEnd = (_) {};
+            },
+          ),
+        },
+        child: content,
+      );
+    }
+
+    return Listener(
+      key: _overlayKey,
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _onPointerDown,
+      onPointerMove: _onPointerMove,
+      onPointerUp: _onPointerEnd,
+      onPointerCancel: _onPointerEnd,
+      child: content,
+    );
+  }
+}

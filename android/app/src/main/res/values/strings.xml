@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Visualizza i fogli e le note del Planner Settimanale direttamente sulla schermata Home.</string>
+    <string name="widget_week_label">Planner - Settimana</string>
+    <string name="widget_day_small_label">Planner - Giorno (piccolo)</string>
+    <string name="widget_day_wide_label">Planner - Giorno (largo)</string>
+    <string name="widget_day_large_label">Planner - Giorno (grande)</string>
+</resources>
