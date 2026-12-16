@@ -1,7 +1,13 @@
-# Planner Settimanale — Weekly Planner
+# Offline Agenda — Planner Settimanale
 
 > **Offline-first, zero ads, zero paywalls, zero tracking.**  
-> 🇮🇹 [Leggi in Italiano](#italiano) · 🇬🇧 [Read in English (B2)](#english)
+> 🇮🇹 [Leggi in Italiano](#italiano) · 🇬🇧 [Read in English (B2)](#english) · 📦 [Download APK (Releases)](https://github.com/matticori03/offline-agenda/releases/latest)
+
+### Screenshots
+
+| Vista Settimanale (7 fogli) / Weekly View | Vista Mensile / Monthly View |
+| :---: | :---: |
+| <img src="docs/screenshots/home_7_sheets.png" width="280" alt="Vista Settimanale 7 fogli" /> | <img src="docs/screenshots/monthly_view.png" width="280" alt="Vista Mensile" /> |
 
 ---
 
