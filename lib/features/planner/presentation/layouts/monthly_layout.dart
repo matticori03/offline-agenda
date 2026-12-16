@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/calendar/calendar_systems.dart';
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/models/planner.dart';
 import '../../state/planner_providers.dart';
 import '../widgets/day_sheet_card.dart';
@@ -153,7 +154,7 @@ class _MonthlyLayoutState extends ConsumerState<MonthlyLayout>
     final selectedRow = selectedIndex >= 0 ? (selectedIndex ~/ 7) : 0;
 
     final monthTitle =
-        '${CalendarUtils.gregorianMonthsIt[selected.month - 1]} ${selected.year}';
+        '${CalendarUtils.monthName(selected.month)} ${selected.year}';
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 60;
 
     return AnimatedBuilder(
@@ -229,26 +230,26 @@ class _MonthlyLayoutState extends ConsumerState<MonthlyLayout>
                                     ),
                                   ),
                                   SegmentedButton<_CalendarSpanMode>(
-                                    segments: const [
+                                    segments: [
                                       ButtonSegment(
                                         value: _CalendarSpanMode.month,
                                         label: Text(
-                                          'Mese',
-                                          style: TextStyle(fontSize: 11),
+                                          'Mese'.tr,
+                                          style: const TextStyle(fontSize: 11),
                                         ),
                                       ),
                                       ButtonSegment(
                                         value: _CalendarSpanMode.twoWeeks,
                                         label: Text(
-                                          '2 sett.',
-                                          style: TextStyle(fontSize: 11),
+                                          '2 sett.'.tr,
+                                          style: const TextStyle(fontSize: 11),
                                         ),
                                       ),
                                       ButtonSegment(
                                         value: _CalendarSpanMode.week,
                                         label: Text(
-                                          'Sett.',
-                                          style: TextStyle(fontSize: 11),
+                                          'Sett.'.tr,
+                                          style: const TextStyle(fontSize: 11),
                                         ),
                                       ),
                                     ],

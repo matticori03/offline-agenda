@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/models/app_settings.dart';
 import '../../backup/presentation/backup_screen.dart';
 import '../../export/presentation/export_pdf_screen.dart';
 import '../../holidays/presentation/holidays_screen.dart';
@@ -30,25 +32,31 @@ class SettingsScreen extends ConsumerWidget {
     final settings = ref.watch(settingsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Impostazioni')),
+      appBar: AppBar(title: Text('Impostazioni'.tr)),
       body: ListView(
         children: [
-          const _SectionHeader('Aspetto'),
+          _SectionHeader('Aspetto'.tr),
+          ListTile(
+            leading: const Icon(Icons.language),
+            title: Text('Lingua'.tr),
+            subtitle: Text(settings.language.label),
+            onTap: () => _pickLanguage(context, ref, settings.language),
+          ),
           ListTile(
             leading: const Icon(Icons.brightness_6_outlined),
-            title: const Text('Tema scuro'),
+            title: Text('Tema scuro'.tr),
             subtitle: Text(switch (settings.themeMode) {
-              ThemeMode.system => 'Segui il sistema',
-              ThemeMode.light => 'Modalità chiara',
-              ThemeMode.dark => 'Modalità scura',
+              ThemeMode.system => 'Segui il sistema'.tr,
+              ThemeMode.light => 'Modalità chiara'.tr,
+              ThemeMode.dark => 'Modalità scura'.tr,
             }),
             onTap: () => _pickThemeMode(context, ref, settings.themeMode),
           ),
           ListTile(
             leading: const Icon(Icons.palette_outlined),
-            title: const Text('Personalizza fogli e layout'),
-            subtitle: const Text(
-              'Colori app e foglio, carattere, organizzazione fogli, righe',
+            title: Text('Personalizza fogli e layout'.tr),
+            subtitle: Text(
+              'Colori app e foglio, carattere, organizzazione fogli, righe'.tr,
             ),
             onTap: () => Navigator.push(
               context,
@@ -59,9 +67,9 @@ class SettingsScreen extends ConsumerWidget {
           ),
           ListTile(
             leading: const Icon(Icons.view_day_outlined),
-            title: const Text('Personalizza le intestazioni dei giorni'),
-            subtitle: const Text(
-              'Grassetto, icona oggi, colori dei giorni della settimana',
+            title: Text('Personalizza le intestazioni dei giorni'.tr),
+            subtitle: Text(
+              'Grassetto, icona oggi, colori dei giorni della settimana'.tr,
             ),
             onTap: () => Navigator.push(
               context,
@@ -72,9 +80,10 @@ class SettingsScreen extends ConsumerWidget {
           ),
           ListTile(
             leading: const Icon(Icons.tune_outlined),
-            title: const Text('Impostazioni di ogni planner'),
-            subtitle: const Text(
-              'Separa colore app, foglio, layout o campo ora per singolo planner',
+            title: Text('Impostazioni di ogni planner'.tr),
+            subtitle: Text(
+              'Separa colore app, foglio, layout o campo ora per singolo planner'
+                  .tr,
             ),
             onTap: () => Navigator.push(
               context,
@@ -84,12 +93,13 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const Divider(),
-          const _SectionHeader('Barra superiore & Navigazione'),
+          _SectionHeader('Barra superiore & Navigazione'.tr),
           ListTile(
             leading: const Icon(Icons.apps_outlined),
-            title: const Text('Scorciatoie e icone della barra in alto'),
-            subtitle: const Text(
-              'Scegli le icone rapide, dimensione, allineamento e spaziatura',
+            title: Text('Scorciatoie e icone della barra in alto'.tr),
+            subtitle: Text(
+              'Scegli le icone rapide, dimensione, allineamento e spaziatura'
+                  .tr,
             ),
             onTap: () => Navigator.push(
               context,
@@ -100,8 +110,8 @@ class SettingsScreen extends ConsumerWidget {
           ),
           ListTile(
             leading: const Icon(Icons.book_outlined),
-            title: const Text('Gestisci planner'),
-            subtitle: const Text('Crea, rinomina, riordina o elimina planner'),
+            title: Text('Gestisci planner'.tr),
+            subtitle: Text('Crea, rinomina, riordina o elimina planner'.tr),
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(
@@ -111,9 +121,10 @@ class SettingsScreen extends ConsumerWidget {
           ),
           ListTile(
             leading: const Icon(Icons.widgets_outlined),
-            title: const Text('Widget schermata Home'),
-            subtitle: const Text(
-              '4 formati (settimana, giorno), fonti, colori e frecce prev/succ',
+            title: Text('Widget schermata Home'.tr),
+            subtitle: Text(
+              '4 formati (settimana, giorno), fonti, colori e frecce prev/succ'
+                  .tr,
             ),
             onTap: () => Navigator.push(
               context,
@@ -123,11 +134,11 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const Divider(),
-          const _SectionHeader('Calendario & Modifica'),
+          _SectionHeader('Calendario & Modifica'.tr),
           ListTile(
             leading: const Icon(Icons.calendar_today_outlined),
-            title: const Text('Calendario'),
-            subtitle: Text(settings.calendarSystem.labelIt),
+            title: Text('Calendario'.tr),
+            subtitle: Text(settings.calendarSystem.labelIt.tr),
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(
@@ -137,9 +148,10 @@ class SettingsScreen extends ConsumerWidget {
           ),
           ListTile(
             leading: const Icon(Icons.celebration_outlined),
-            title: const Text('Festività per Paese'),
-            subtitle: const Text(
-              'Importa festività nazionali (Italia e estero), colori intestazione e rimozione sicura',
+            title: Text('Festività per Paese'.tr),
+            subtitle: Text(
+              'Importa festività nazionali (Italia e estero), colori intestazione e rimozione sicura'
+                  .tr,
             ),
             onTap: () => Navigator.push(
               context,
@@ -150,9 +162,10 @@ class SettingsScreen extends ConsumerWidget {
           ),
           ListTile(
             leading: const Icon(Icons.check_box_outlined),
-            title: const Text('Personalizza le caselle di controllo'),
-            subtitle: const Text(
-              'Dimensione, colori, sposta completate in fondo, drag & drop, elenchi comprimibili',
+            title: Text('Personalizza le caselle di controllo'.tr),
+            subtitle: Text(
+              'Dimensione, colori, sposta completate in fondo, drag & drop, elenchi comprimibili'
+                  .tr,
             ),
             onTap: () => Navigator.push(
               context,
@@ -163,9 +176,10 @@ class SettingsScreen extends ConsumerWidget {
           ),
           ListTile(
             leading: const Icon(Icons.text_format_outlined),
-            title: const Text('Impostazioni barra degli strumenti'),
-            subtitle: const Text(
-              'Ordine pulsanti, scorciatoie colore, formattazione fissa, palette',
+            title: Text('Impostazioni barra degli strumenti'.tr),
+            subtitle: Text(
+              'Ordine pulsanti, scorciatoie colore, formattazione fissa, palette'
+                  .tr,
             ),
             onTap: () => Navigator.push(
               context,
@@ -176,11 +190,11 @@ class SettingsScreen extends ConsumerWidget {
           ),
           ListTile(
             leading: const Icon(Icons.schedule_outlined),
-            title: const Text("Configura il campo dell'ora"),
+            title: Text("Configura il campo dell'ora".tr),
             subtitle: Text(
               settings.showTimeColumn
-                  ? 'Attivo (${settings.use24HourFormat ? "24h" : "12h"}) • Compilazione automatica orari'
-                  : 'Disattivato • Compilazione automatica orari',
+                  ? '${AppStrings.isEnglish ? "Enabled" : "Attivo"} (${settings.use24HourFormat ? "24h" : "12h"})'
+                  : (AppStrings.isEnglish ? 'Disabled' : 'Disattivato'),
             ),
             onTap: () => Navigator.push(
               context,
@@ -191,10 +205,8 @@ class SettingsScreen extends ConsumerWidget {
           ),
           ListTile(
             leading: const Icon(Icons.draw_outlined),
-            title: const Text('Scrittura a mano e allegati'),
-            subtitle: Text(
-              '${settings.handwritingMode.labelIt} • Foto, video, audio e file',
-            ),
+            title: Text('Scrittura a mano e allegati'.tr),
+            subtitle: Text(settings.handwritingMode.labelIt.tr),
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(
@@ -204,9 +216,9 @@ class SettingsScreen extends ConsumerWidget {
           ),
           SwitchListTile(
             secondary: const Icon(Icons.lock_outline),
-            title: const Text('Disattiva modifica testo (sola lettura)'),
-            subtitle: const Text(
-              'Blocca i fogli perché niente venga modificato per sbaglio',
+            title: Text('Disattiva modifica testo (sola lettura)'.tr),
+            subtitle: Text(
+              'Blocca i fogli perché niente venga modificato per sbaglio'.tr,
             ),
             value: settings.readOnlyLocked,
             onChanged: (v) => ref
@@ -214,12 +226,13 @@ class SettingsScreen extends ConsumerWidget {
                 .update((s) => s.copyWith(readOnlyLocked: v)),
           ),
           const Divider(),
-          const _SectionHeader('Promemoria e sveglie'),
+          _SectionHeader('Promemoria e sveglie'.tr),
           ListTile(
             leading: const Icon(Icons.alarm_outlined),
-            title: const Text('Promemoria e sveglie'),
-            subtitle: const Text(
-              'Gestisci notifiche, sveglie silenziose e collegamenti ai fogli',
+            title: Text('Promemoria e sveglie'.tr),
+            subtitle: Text(
+              'Gestisci notifiche, sveglie silenziose e collegamenti ai fogli'
+                  .tr,
             ),
             onTap: () => Navigator.push(
               context,
@@ -230,8 +243,10 @@ class SettingsScreen extends ConsumerWidget {
           ),
           ListTile(
             leading: const Icon(Icons.repeat),
-            title: const Text('Opzioni di ripetizione'),
-            subtitle: const Text('Crea o rimuovi cadenze ogni X giorni o mesi'),
+            title: Text('Opzioni di ripetizione'.tr),
+            subtitle: Text(
+              'Crea o rimuovi cadenze ogni X giorni o mesi'.tr,
+            ),
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(
@@ -241,9 +256,10 @@ class SettingsScreen extends ConsumerWidget {
           ),
           ListTile(
             leading: const Icon(Icons.battery_saver_outlined),
-            title: const Text('Permessi sveglie e batteria'),
-            subtitle: const Text(
-              'Notifiche, sveglie esatte e guida risparmio energetico Android',
+            title: Text('Permessi sveglie e batteria'.tr),
+            subtitle: Text(
+              'Notifiche, sveglie esatte e guida risparmio energetico Android'
+                  .tr,
             ),
             onTap: () => Navigator.push(
               context,
@@ -253,12 +269,13 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const Divider(),
-          const _SectionHeader('Esportazione, Backup & Sicurezza'),
+          _SectionHeader('Esportazione, Backup & Sicurezza'.tr),
           ListTile(
             leading: const Icon(Icons.picture_as_pdf_outlined),
-            title: const Text('Esporta PDF / Immagine e Stampa'),
-            subtitle: const Text(
-              '1, 2 o 7 fogli per pagina, salta vuoti, condivisione e stampa',
+            title: Text('Esporta PDF / Immagine e Stampa'.tr),
+            subtitle: Text(
+              '1, 2 o 7 fogli per pagina, salta vuoti, condivisione e stampa'
+                  .tr,
             ),
             onTap: () => Navigator.push(
               context,
@@ -269,9 +286,9 @@ class SettingsScreen extends ConsumerWidget {
           ),
           ListTile(
             leading: const Icon(Icons.save_alt_outlined),
-            title: const Text('Backup e ripristino locale'),
-            subtitle: const Text(
-              'Archivio ZIP protetto da password (AES) o JSON leggibile',
+            title: Text('Backup e ripristino locale'.tr),
+            subtitle: Text(
+              'Archivio ZIP protetto da password (AES) o JSON leggibile'.tr,
             ),
             onTap: () => Navigator.push(
               context,
@@ -282,9 +299,10 @@ class SettingsScreen extends ConsumerWidget {
           ),
           SwitchListTile(
             secondary: const Icon(Icons.fingerprint),
-            title: const Text('Blocco app con biometria / PIN'),
-            subtitle: const Text(
-              'Richiedi impronta digitale o PIN di sistema all’apertura dell’app',
+            title: Text('Blocco app con biometria / PIN'.tr),
+            subtitle: Text(
+              'Richiedi impronta digitale o PIN di sistema all’apertura dell’app'
+                  .tr,
             ),
             value: settings.biometricLockEnabled,
             onChanged: (v) async {
@@ -318,6 +336,35 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _pickLanguage(
+    BuildContext context,
+    WidgetRef ref,
+    AppLanguage current,
+  ) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text('Scegli lingua'.tr),
+        children: [
+          for (final lang in AppLanguage.values)
+            RadioListTile<AppLanguage>(
+              title: Text(lang.label),
+              value: lang,
+              groupValue: current,
+              onChanged: (v) {
+                if (v != null) {
+                  ref
+                      .read(settingsProvider.notifier)
+                      .update((s) => s.copyWith(language: v));
+                }
+                Navigator.pop(ctx);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _pickThemeMode(
     BuildContext context,
     WidgetRef ref,
@@ -326,12 +373,12 @@ class SettingsScreen extends ConsumerWidget {
     await showDialog<void>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('Modalità chiara o scura'),
+        title: Text('Tema scuro'.tr),
         children: [
-          for (final entry in const [
-            (ThemeMode.system, 'Segui il sistema'),
-            (ThemeMode.light, 'Modalità chiara'),
-            (ThemeMode.dark, 'Modalità scura'),
+          for (final entry in [
+            (ThemeMode.system, 'Segui il sistema'.tr),
+            (ThemeMode.light, 'Modalità chiara'.tr),
+            (ThemeMode.dark, 'Modalità scura'.tr),
           ])
             RadioListTile<ThemeMode>(
               title: Text(entry.$2),

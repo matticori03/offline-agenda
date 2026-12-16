@@ -1,3 +1,5 @@
+import '../l10n/app_strings.dart';
+
 /// Supported calendar systems for sheet date headers.
 enum CalendarSystem {
   gregorian('Gregoriano'),
@@ -51,6 +53,26 @@ class CalendarUtils {
     'Dom',
   ];
 
+  static const List<String> weekdayFullEn = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+
+  static const List<String> weekdayShortEn = [
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+    'Sun',
+  ];
+
   static const List<String> gregorianMonthsIt = [
     'Gennaio',
     'Febbraio',
@@ -66,6 +88,21 @@ class CalendarUtils {
     'Dicembre',
   ];
 
+  static const List<String> gregorianMonthsEn = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
   static const List<String> gregorianMonthsShortIt = [
     'Gen',
     'Feb',
@@ -79,6 +116,21 @@ class CalendarUtils {
     'Ott',
     'Nov',
     'Dic',
+  ];
+
+  static const List<String> gregorianMonthsShortEn = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
 
   static const List<String> hijriMonths = [
@@ -194,10 +246,36 @@ class CalendarUtils {
   /// Stable key for fixed planner sheets (`fixed_1`..`fixed_7`, Mon=1..Sun=7).
   static String fixedWeekdayKey(int weekday) => 'fixed_$weekday';
 
-  /// Italian weekday name for `weekday` (1 = Monday .. 7 = Sunday).
-  static String weekdayName(int weekday, {bool abbreviated = false}) {
+  /// Localized weekday name for `weekday` (1 = Monday .. 7 = Sunday).
+  static String weekdayName(
+    int weekday, {
+    bool abbreviated = false,
+    String? languageCode,
+  }) {
     final index = (weekday - 1).clamp(0, 6);
+    final isEn = (languageCode ?? AppStrings.languageCode) == 'en';
+    if (isEn) {
+      return abbreviated ? weekdayShortEn[index] : weekdayFullEn[index];
+    }
     return abbreviated ? weekdayShortIt[index] : weekdayFullIt[index];
+  }
+
+  /// Localized Gregorian month name for `month` (1..12).
+  static String monthName(
+    int month, {
+    bool abbreviated = false,
+    String? languageCode,
+  }) {
+    final index = (month - 1).clamp(0, 11);
+    final isEn = (languageCode ?? AppStrings.languageCode) == 'en';
+    if (isEn) {
+      return abbreviated
+          ? gregorianMonthsShortEn[index]
+          : gregorianMonthsEn[index];
+    }
+    return abbreviated
+        ? gregorianMonthsShortIt[index]
+        : gregorianMonthsIt[index];
   }
 
   /// Returns the start of the week containing [date], given [firstDayOfWeek] (1=Mon..7=Sun).
@@ -244,8 +322,8 @@ class CalendarUtils {
           year: date.year,
           month: date.month,
           day: date.day,
-          monthName: gregorianMonthsIt[date.month - 1],
-          shortMonthName: gregorianMonthsShortIt[date.month - 1],
+          monthName: monthName(date.month),
+          shortMonthName: monthName(date.month, abbreviated: true),
         );
       case CalendarSystem.hijri:
         return _toHijri(date, hijriOffsetDays);

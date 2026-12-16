@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/l10n/app_strings.dart';
 import 'data/storage/planner_repository.dart';
 import 'features/planner/presentation/home_screen.dart';
 import 'features/planner/state/planner_providers.dart';
@@ -32,9 +33,10 @@ class WeeklyPlannerApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final (themeMode, fontFamily) = ref.watch(
-      settingsProvider.select((s) => (s.themeMode, s.fontFamily)),
+    final (themeMode, fontFamily, language) = ref.watch(
+      settingsProvider.select((s) => (s.themeMode, s.fontFamily, s.language)),
     );
+    AppStrings.currentLanguage = language;
     final activePlannerId = ref.watch(
       activePlannerProvider.select((p) => p.id),
     );
@@ -44,10 +46,10 @@ class WeeklyPlannerApp extends ConsumerWidget {
     final seedColor = Color(appColorValue);
 
     return MaterialApp(
-      title: 'Planner Settimanale',
+      title: 'Planner Settimanale'.tr,
       debugShowCheckedModeBanner: false,
       themeMode: themeMode,
-      locale: const Locale('it', 'IT'),
+      locale: language.locale,
       supportedLocales: const [
         Locale('it', 'IT'),
         Locale('en', 'US'),

@@ -2,6 +2,7 @@ import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/holiday.dart';
 import '../../../core/models/planner.dart';
 import '../../planner/state/planner_providers.dart';
@@ -133,7 +134,7 @@ class _HolidaysScreenState extends ConsumerState<HolidaysScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Festività per Paese')),
+      appBar: AppBar(title: Text('Festività per Paese'.tr)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -154,15 +155,15 @@ class _HolidaysScreenState extends ConsumerState<HolidaysScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Importa festività nazionali',
+                      'Importa festività nazionali'.tr,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
                       initialValue: _useCustomCountry ? 'CUSTOM' : _selectedCountryCode,
-                      decoration: const InputDecoration(
-                        labelText: 'Paese',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: 'Paese'.tr,
+                        border: const OutlineInputBorder(),
                       ),
                       items: [
                         for (final c in HolidayCatalog.builtInCountries)
@@ -286,10 +287,10 @@ class _HolidaysScreenState extends ConsumerState<HolidaysScreen> {
             ),
           ],
           const SizedBox(height: 16),
-          Text(
-            'Aspetto sulle pagine',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
+                    Text(
+                      'Aspetto sulle pagine'.tr,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
           const SizedBox(height: 8),
           Card(
             clipBehavior: Clip.antiAlias,

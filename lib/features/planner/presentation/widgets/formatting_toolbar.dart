@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/models/app_settings.dart';
 import '../../../../core/models/handwriting.dart';
 import '../../../../core/models/rich_document.dart';
@@ -49,12 +50,12 @@ class _FormattingToolbarState extends ConsumerState<FormattingToolbar> {
       return Material(
         elevation: 4,
         color: Theme.of(context).colorScheme.surfaceContainerHigh,
-        child: const SizedBox(
+        child: SizedBox(
           height: 44,
           child: Center(
             child: Text(
-              'Tocca un foglio per formattare il testo',
-              style: TextStyle(fontSize: 12),
+              'Tocca un foglio per formattare il testo'.tr,
+              style: const TextStyle(fontSize: 12),
             ),
           ),
         ),

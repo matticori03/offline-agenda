@@ -7,6 +7,19 @@ import 'home_widget_config.dart';
 import 'notebook.dart';
 import 'reminder.dart';
 
+/// Supported UI languages.
+enum AppLanguage {
+  italian('it', 'IT', 'Italiano'),
+  english('en', 'US', 'English');
+
+  const AppLanguage(this.languageCode, this.countryCode, this.label);
+  final String languageCode;
+  final String countryCode;
+  final String label;
+
+  Locale get locale => Locale(languageCode, countryCode);
+}
+
 /// How day sheets are arranged on the main screen.
 enum SheetLayoutMode {
   sevenSheets('7 fogli (settimanale)'),
@@ -225,6 +238,8 @@ class AppSettings {
     this.holidayHighlightName = true,
     this.holidayTextColorValue = 0xFFC62828,
     this.holidayTextBold = true,
+    // Localization
+    this.language = AppLanguage.italian,
   });
 
   final ThemeMode themeMode;
@@ -324,6 +339,9 @@ class AppSettings {
   final int holidayTextColorValue;
   final bool holidayTextBold;
 
+  // Localization
+  final AppLanguage language;
+
   static const List<double> defaultSheetWeights = [
     1.0,
     1.0,
@@ -414,6 +432,7 @@ class AppSettings {
     bool? holidayHighlightName,
     int? holidayTextColorValue,
     bool? holidayTextBold,
+    AppLanguage? language,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -509,6 +528,7 @@ class AppSettings {
       holidayTextColorValue:
           holidayTextColorValue ?? this.holidayTextColorValue,
       holidayTextBold: holidayTextBold ?? this.holidayTextBold,
+      language: language ?? this.language,
     );
   }
 
@@ -590,6 +610,7 @@ class AppSettings {
         'holidayHighlightName': holidayHighlightName,
         'holidayTextColorValue': holidayTextColorValue,
         'holidayTextBold': holidayTextBold,
+        'language': language.languageCode,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -807,6 +828,11 @@ class AppSettings {
       holidayTextColorValue:
           json['holidayTextColorValue'] as int? ?? 0xFFC62828,
       holidayTextBold: json['holidayTextBold'] as bool? ?? true,
+      language: AppLanguage.values.firstWhere(
+        (e) =>
+            e.languageCode == json['language'] || e.name == json['language'],
+        orElse: () => AppLanguage.italian,
+      ),
     );
   }
 }

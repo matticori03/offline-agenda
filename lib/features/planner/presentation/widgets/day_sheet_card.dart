@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/calendar/calendar_systems.dart';
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/models/app_settings.dart';
 import '../../../../core/models/day_sheet.dart';
 import '../../../../core/models/planner.dart';
@@ -657,7 +658,7 @@ class _DaySheetCardState extends ConsumerState<DaySheetCard> {
           data: DraggedTaskPayload(
             sourceKey: sheetKey,
             lineIndex: lineIndex,
-            previewText: line.text.isEmpty ? 'Attività' : line.text,
+            previewText: line.text.isEmpty ? 'Attività'.tr : line.text,
           ),
           feedback: Material(
             elevation: 6,
@@ -669,7 +670,7 @@ class _DaySheetCardState extends ConsumerState<DaySheetCard> {
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
-                line.text.isEmpty ? 'Attività' : line.text,
+                line.text.isEmpty ? 'Attività'.tr : line.text,
                 style: const TextStyle(color: Colors.white, fontSize: 13),
               ),
             ),
@@ -802,7 +803,7 @@ class _DaySheetCardState extends ConsumerState<DaySheetCard> {
                       final items = editableTextState.contextMenuButtonItems;
                       items.add(
                         ContextMenuButtonItem(
-                          label: 'Promemoria',
+                          label: 'Promemoria'.tr,
                           onPressed: () async {
                             final sel = controller.selection;
                             final selectedText = (sel.isValid && !sel.isCollapsed)

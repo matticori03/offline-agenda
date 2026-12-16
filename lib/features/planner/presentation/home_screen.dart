@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/calendar/calendar_systems.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/app_settings.dart';
 import '../../../core/models/handwriting.dart';
 import '../../../core/models/planner.dart';
@@ -44,11 +45,40 @@ class HomeScreen extends ConsumerWidget {
       initialDate: initialDate,
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
-      locale: const Locale('it', 'IT'),
+      locale: ref.read(settingsProvider).language.locale,
     );
     if (picked != null) {
       ref.read(navigationProvider.notifier).jumpToDate(picked, pane: pane);
     }
+  }
+
+  Future<void> _showLanguagePicker(
+    BuildContext context,
+    WidgetRef ref,
+    AppLanguage current,
+  ) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text('Scegli lingua'.tr),
+        children: [
+          for (final lang in AppLanguage.values)
+            RadioListTile<AppLanguage>(
+              title: Text(lang.label),
+              value: lang,
+              groupValue: current,
+              onChanged: (v) async {
+                if (v != null) {
+                  await ref
+                      .read(settingsProvider.notifier)
+                      .update((s) => s.copyWith(language: v));
+                }
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+            ),
+        ],
+      ),
+    );
   }
 
   Future<void> _showLayoutPicker(
@@ -63,18 +93,18 @@ class HomeScreen extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const ListTile(
+            ListTile(
               title: Text(
-                'Organizzazione dei fogli',
-                style: TextStyle(fontWeight: FontWeight.bold),
+                'Organizzazione dei fogli'.tr,
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
             for (final mode in SheetLayoutMode.values)
               RadioListTile<SheetLayoutMode>(
-                title: Text(mode.labelIt),
+                title: Text(mode.labelIt.tr),
                 subtitle: (planner.type == PlannerType.fixed &&
                         mode == SheetLayoutMode.monthly)
-                    ? const Text('Solo nei planner settimanali')
+                    ? Text('Solo nei planner settimanali'.tr)
                     : null,
                 value: mode,
                 groupValue: effective.layoutMode,
@@ -84,9 +114,10 @@ class HomeScreen extends ConsumerWidget {
                       v == SheetLayoutMode.monthly) {
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
+                      SnackBar(
                         content: Text(
-                          'Un planner fisso non può utilizzare la vista mensile. Passa a un planner settimanale per usarla.',
+                          'La vista mensile è disponibile solo nei planner settimanali'
+                              .tr,
                         ),
                       ),
                     );
@@ -334,13 +365,13 @@ class HomeScreen extends ConsumerWidget {
                         ),
                       ),
                     const PopupMenuDivider(),
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: '__manage__',
                       child: Row(
                         children: [
-                          Icon(Icons.edit_note, size: 18),
-                          SizedBox(width: 8),
-                          Text('Gestisci planner'),
+                          const Icon(Icons.edit_note, size: 18),
+                          const SizedBox(width: 8),
+                          Text('Gestisci planner'.tr),
                         ],
                       ),
                     ),
@@ -381,11 +412,11 @@ class HomeScreen extends ConsumerWidget {
               IconButton(
                 tooltip: switch (settings.handwritingMode) {
                   HandwritingMode.keepInk =>
-                    'S Pen: Calligrafia (tocca per Converti in testo)',
+                    'S Pen: Calligrafia (tocca per Converti in testo)'.tr,
                   HandwritingMode.convertToText =>
-                    'S Pen: Converti in testo (tocca per disattivare)',
+                    'S Pen: Converti in testo (tocca per disattivare)'.tr,
                   HandwritingMode.disabled =>
-                    'S Pen: Disattivata (tocca per Calligrafia)',
+                    'S Pen: Disattivata (tocca per Calligrafia)'.tr,
                 },
                 icon: Icon(
                   switch (settings.handwritingMode) {
@@ -414,13 +445,13 @@ class HomeScreen extends ConsumerWidget {
                     ..showSnackBar(
                       SnackBar(
                         duration: const Duration(seconds: 1),
-                        content: Text('S Pen: ${nextMode.labelIt}'),
+                        content: Text('S Pen: ${nextMode.labelIt.tr}'),
                       ),
                     );
                 },
               ),
               PopupMenuButton<String>(
-                tooltip: 'Altre opzioni',
+                tooltip: 'Altre opzioni'.tr,
                 onSelected: (value) async {
                   switch (value) {
                     case 'layout':
@@ -539,6 +570,12 @@ class HomeScreen extends ConsumerWidget {
                         planner: activePlanner,
                         anchorDate: nav.focusedDate,
                       );
+                    case 'language':
+                      await _showLanguagePicker(
+                        context,
+                        ref,
+                        settings.language,
+                      );
                     case 'settings':
                       if (context.mounted) {
                         Navigator.push(
@@ -551,90 +588,108 @@ class HomeScreen extends ConsumerWidget {
                   }
                 },
                 itemBuilder: (_) => [
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'layout',
-                    child: Text('Organizzazione dei fogli'),
+                    child: Text('Organizzazione dei fogli'.tr),
                   ),
                   if (effective.layoutMode == SheetLayoutMode.sevenSheets)
                     PopupMenuItem(
                       value: 'resize',
                       child: Text(
                         nav.isResizingSheets
-                            ? 'Termina ridimensionamento'
-                            : 'Ridimensiona i fogli manualmente',
+                            ? 'Termina ridimensionamento'.tr
+                            : 'Ridimensiona i fogli manualmente'.tr,
                       ),
                     ),
                   if (activePlanner.type == PlannerType.weekly) ...[
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'date',
-                      child: Text('Scegli la data'),
+                      child: Text('Scegli la data'.tr),
                     ),
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'today',
-                      child: Text('Vai a oggi'),
+                      child: Text('Vai a oggi'.tr),
                     ),
                   ],
                   PopupMenuItem(
                     value: 'lock',
                     child: Text(
                       settings.readOnlyLocked
-                          ? 'Attiva modifica testo'
-                          : 'Blocca i fogli (sola lettura)',
+                          ? 'Attiva modifica testo'.tr
+                          : 'Blocca i fogli (sola lettura)'.tr,
                     ),
                   ),
                   PopupMenuItem(
                     value: 'dual',
                     child: Text(
                       settings.dualWeekEnabled
-                          ? 'Mostra solo una settimana'
-                          : 'Mostra due settimane',
+                          ? 'Mostra solo una settimana'.tr
+                          : 'Mostra due settimane'.tr,
                     ),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'planners',
-                    child: Text('Gestisci planner'),
+                    child: Text('Gestisci planner'.tr),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'files',
-                    child: Text('Foto e file'),
+                    child: Text('Foto e file'.tr),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'notebooks',
-                    child: Text('Blocchi note'),
+                    child: Text('Blocchi note'.tr),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'reminders',
-                    child: Text('Promemoria e sveglie'),
+                    child: Text('Promemoria e sveglie'.tr),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'export_pdf',
-                    child: Text('Esporta / Stampa PDF'),
+                    child: Text('Esporta / Stampa PDF'.tr),
                   ),
                   const PopupMenuDivider(),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'search',
-                    child: Text('Cerca'),
+                    child: Text('Cerca'.tr),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'copy',
-                    child: Text('Copia'),
+                    child: Text('Copia'.tr),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'move_unfinished',
-                    child: Text('Sposta attività non completate'),
+                    child: Text('Sposta attività non completate'.tr),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'repeat_text',
-                    child: Text('Ripeti testo'),
+                    child: Text('Ripeti testo'.tr),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'bulk_clear',
-                    child: Text('Cancella fogli'),
+                    child: Text('Cancella fogli'.tr),
                   ),
                   const PopupMenuDivider(),
-                  const PopupMenuItem(
+                  PopupMenuItem(
+                    value: 'language',
+                    child: Row(
+                      children: [
+                        const Icon(Icons.language, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text('Lingua'.tr)),
+                        Text(
+                          settings.language.languageCode.toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
                     value: 'settings',
-                    child: Text('Impostazioni'),
+                    child: Text('Impostazioni'.tr),
                   ),
                 ],
               ),
@@ -821,7 +876,7 @@ class _PlannerPaneState extends ConsumerState<_PlannerPane>
 
     String rangeLabel;
     if (!isWeekly) {
-      rangeLabel = '${widget.planner.name} (Fisso)';
+      rangeLabel = AppStrings.fixedPlannerLabel(widget.planner.name);
     } else {
       final startStr = CalendarUtils.formatSheetDate(
         weekStart,
@@ -836,9 +891,12 @@ class _PlannerPaneState extends ConsumerState<_PlannerPane>
         abbreviated: true,
         includeYear: true,
       );
-      rangeLabel = settings.showWeekNumber
-          ? 'Sett. $weekNum • $startStr – $endStr'
-          : '$startStr – $endStr';
+      rangeLabel = AppStrings.weekRangeLabel(
+        showWeekNumber: settings.showWeekNumber,
+        weekNum: weekNum,
+        startStr: startStr,
+        endStr: endStr,
+      );
     }
 
     final supportsFlip = settings.pageFlipAnimation &&
