@@ -111,6 +111,17 @@ class _DirectInkOverlayState extends State<DirectInkOverlay> {
     final down = _downPos;
     if (down == null) return;
 
+    if (!_isDrawing && (event.localPosition - down).distance > 8.0) {
+      setState(() => _isDrawing = true);
+    }
+
+    if (_currentPoints.isNotEmpty) {
+      final last = _currentPoints.last;
+      final dx = event.localPosition.dx - last.x;
+      final dy = event.localPosition.dy - last.y;
+      if ((dx * dx + dy * dy) < 4.0) return;
+    }
+
     _currentPoints.add(
       InkPoint(
         x: event.localPosition.dx,
@@ -120,10 +131,6 @@ class _DirectInkOverlayState extends State<DirectInkOverlay> {
       ),
     );
     _paintTick.value++;
-
-    if (!_isDrawing && (event.localPosition - down).distance > 8.0) {
-      setState(() => _isDrawing = true);
-    }
   }
 
   void _onPointerEnd(PointerEvent event) {
@@ -146,7 +153,7 @@ class _DirectInkOverlayState extends State<DirectInkOverlay> {
       _currentPoints = [];
       _paintTick.value++;
       _commitTimer?.cancel();
-      _commitTimer = Timer(const Duration(milliseconds: 650), _commitStrokes);
+      _commitTimer = Timer(const Duration(milliseconds: 950), _commitStrokes);
     } else {
       _currentPoints = [];
       _paintTick.value++;

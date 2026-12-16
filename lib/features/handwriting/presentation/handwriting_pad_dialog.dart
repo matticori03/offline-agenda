@@ -347,13 +347,10 @@ class InkStrokesPainter extends CustomPainter {
   final double scaleX;
   final double scaleY;
 
-  void _paintStroke(
-    Canvas canvas,
-    List<InkPoint> points,
-    int colorValue,
-    double strokeWidth,
-  ) {
-    if (points.isEmpty) return;
+  static final Expando<Path> _pathCache = Expando<Path>('inkStrokePath');
+
+  Path? _buildFreehandPath(List<InkPoint> points, double strokeWidth) {
+    if (points.isEmpty) return null;
     final vectors = points
         .map(
           (p) => PointVector(
@@ -375,7 +372,7 @@ class InkStrokesPainter extends CustomPainter {
         isComplete: true,
       ),
     );
-    if (outline.isEmpty) return;
+    if (outline.isEmpty) return null;
 
     final path = Path()..moveTo(outline.first.dx, outline.first.dy);
     for (var i = 1; i < outline.length - 1; i++) {
@@ -389,20 +386,74 @@ class InkStrokesPainter extends CustomPainter {
       );
     }
     path.close();
+    return path;
+  }
+
+  void _paintFinishedStroke(Canvas canvas, InkStroke stroke) {
+    if (stroke.points.isEmpty) return;
+    final isUnscaled = scaleX == 1.0 && scaleY == 1.0;
+    Path? path = isUnscaled ? _pathCache[stroke] : null;
+    if (path == null) {
+      path = _buildFreehandPath(stroke.points, stroke.strokeWidth);
+      if (path == null) return;
+      if (isUnscaled) {
+        _pathCache[stroke] = path;
+      }
+    }
+    final paint = Paint()
+      ..color = Color(stroke.colorValue)
+      ..style = PaintingStyle.fill;
+    canvas.drawPath(path, paint);
+  }
+
+  void _paintLiveStroke(
+    Canvas canvas,
+    List<InkPoint> points,
+    int colorValue,
+    double strokeWidth,
+  ) {
+    if (points.isEmpty) return;
+    final scaledWidth = strokeWidth * ((scaleX + scaleY) / 2) * 1.15;
+    if (points.length == 1) {
+      final p = points.first;
+      canvas.drawCircle(
+        Offset(p.x * scaleX, p.y * scaleY),
+        scaledWidth * 0.5,
+        Paint()
+          ..color = Color(colorValue)
+          ..style = PaintingStyle.fill,
+      );
+      return;
+    }
+
+    final first = points.first;
+    final path = Path()..moveTo(first.x * scaleX, first.y * scaleY);
+    for (var i = 1; i < points.length - 1; i++) {
+      final p0x = points[i].x * scaleX;
+      final p0y = points[i].y * scaleY;
+      final p1x = points[i + 1].x * scaleX;
+      final p1y = points[i + 1].y * scaleY;
+      path.quadraticBezierTo(p0x, p0y, (p0x + p1x) / 2, (p0y + p1y) / 2);
+    }
+    final last = points.last;
+    path.lineTo(last.x * scaleX, last.y * scaleY);
 
     final paint = Paint()
       ..color = Color(colorValue)
-      ..style = PaintingStyle.fill;
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = scaledWidth
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
     canvas.drawPath(path, paint);
   }
 
   @override
   void paint(Canvas canvas, Size size) {
     for (final stroke in strokes) {
-      _paintStroke(canvas, stroke.points, stroke.colorValue, stroke.strokeWidth);
+      _paintFinishedStroke(canvas, stroke);
     }
     if (activePoints != null && activePoints!.isNotEmpty) {
-      _paintStroke(
+      _paintLiveStroke(
         canvas,
         activePoints!,
         activeColorValue ?? 0xFF1E2022,
