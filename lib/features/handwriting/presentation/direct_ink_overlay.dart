@@ -11,7 +11,7 @@ import 'handwriting_pad_dialog.dart';
 /// Direct in-place handwriting canvas overlay for S Pen / single-finger writing.
 ///
 /// Strokes are drawn live over the child content with zero widget rebuilds per
-/// sample; after 650ms of pen inactivity they commit either to typed text
+/// sample; after 1400ms of pen inactivity they commit either to typed text
 /// ([HandwritingMode.convertToText]) or to a cropped inline ink block
 /// ([HandwritingMode.keepInk]) with zero modal popups.
 class DirectInkOverlay extends StatefulWidget {
@@ -50,7 +50,7 @@ class _DirectInkOverlayState extends State<DirectInkOverlay> {
   final Set<int> _activePointers = {};
   final List<InkStroke> _strokes = [];
   final ValueNotifier<int> _paintTick = ValueNotifier<int>(0);
-  List<InkPoint> _currentPoints = [];
+  final List<InkPoint> _currentPoints = [];
   int? _activePointer;
   Offset? _downPos;
   bool _isDrawing = false;
@@ -84,9 +84,10 @@ class _DirectInkOverlayState extends State<DirectInkOverlay> {
         setState(() {
           _activePointer = null;
           _downPos = null;
-          _currentPoints = [];
+          _currentPoints.clear();
           _isDrawing = _strokes.isNotEmpty;
         });
+        _paintTick.value++;
       }
       return;
     }
@@ -95,14 +96,16 @@ class _DirectInkOverlayState extends State<DirectInkOverlay> {
     _commitTimer?.cancel();
     _activePointer = event.pointer;
     _downPos = event.localPosition;
-    _currentPoints = [
-      InkPoint(
-        x: event.localPosition.dx,
-        y: event.localPosition.dy,
-        pressure: event.pressure > 0 ? event.pressure : 0.5,
-        timestampMs: DateTime.now().millisecondsSinceEpoch,
-      ),
-    ];
+    _currentPoints
+      ..clear()
+      ..add(
+        InkPoint(
+          x: event.localPosition.dx,
+          y: event.localPosition.dy,
+          pressure: event.pressure > 0 ? event.pressure : 0.5,
+          timestampMs: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
     _paintTick.value++;
   }
 
@@ -138,24 +141,23 @@ class _DirectInkOverlayState extends State<DirectInkOverlay> {
     if (event.pointer != _activePointer) return;
 
     final wasDrawing = _isDrawing;
-    final pts = _currentPoints;
     _activePointer = null;
     _downPos = null;
 
-    if (wasDrawing && pts.length >= 2) {
+    if (wasDrawing && _currentPoints.length >= 2) {
       _strokes.add(
         InkStroke(
-          points: pts,
+          points: List<InkPoint>.from(_currentPoints),
           colorValue: widget.inkColorValue,
           strokeWidth: widget.inkStrokeWidth,
         ),
       );
-      _currentPoints = [];
+      _currentPoints.clear();
       _paintTick.value++;
       _commitTimer?.cancel();
-      _commitTimer = Timer(const Duration(milliseconds: 950), _commitStrokes);
+      _commitTimer = Timer(const Duration(milliseconds: 1400), _commitStrokes);
     } else {
-      _currentPoints = [];
+      _currentPoints.clear();
       _paintTick.value++;
       if (_isDrawing != _strokes.isNotEmpty) {
         setState(() => _isDrawing = _strokes.isNotEmpty);
@@ -183,7 +185,7 @@ class _DirectInkOverlayState extends State<DirectInkOverlay> {
       if (res.isSuccess && text.isNotEmpty) {
         setState(() {
           _strokes.clear();
-          _currentPoints = [];
+          _currentPoints.clear();
           _isDrawing = false;
           _isRecognizing = false;
         });
@@ -194,7 +196,7 @@ class _DirectInkOverlayState extends State<DirectInkOverlay> {
 
       setState(() {
         _strokes.clear();
-        _currentPoints = [];
+        _currentPoints.clear();
         _isDrawing = false;
         _isRecognizing = false;
       });
@@ -213,7 +215,7 @@ class _DirectInkOverlayState extends State<DirectInkOverlay> {
     } else {
       setState(() {
         _strokes.clear();
-        _currentPoints = [];
+        _currentPoints.clear();
         _isDrawing = false;
       });
       _paintTick.value++;
