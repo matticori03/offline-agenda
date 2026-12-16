@@ -332,64 +332,91 @@ class _HandwritingPadDialogState extends State<HandwritingPadDialog> {
 class InkStrokesPainter extends CustomPainter {
   InkStrokesPainter({
     required this.strokes,
+    this.activePoints,
+    this.activeColorValue,
+    this.activeStrokeWidth,
     this.scaleX = 1.0,
     this.scaleY = 1.0,
+    super.repaint,
   });
 
   final List<InkStroke> strokes;
+  final List<InkPoint>? activePoints;
+  final int? activeColorValue;
+  final double? activeStrokeWidth;
   final double scaleX;
   final double scaleY;
+
+  void _paintStroke(
+    Canvas canvas,
+    List<InkPoint> points,
+    int colorValue,
+    double strokeWidth,
+  ) {
+    if (points.isEmpty) return;
+    final vectors = points
+        .map(
+          (p) => PointVector(
+            p.x * scaleX,
+            p.y * scaleY,
+            p.pressure,
+          ),
+        )
+        .toList();
+
+    final outline = getStroke(
+      vectors,
+      options: StrokeOptions(
+        size: strokeWidth * ((scaleX + scaleY) / 2) * 1.6,
+        thinning: 0.45,
+        smoothing: 0.5,
+        streamline: 0.5,
+        simulatePressure: false,
+        isComplete: true,
+      ),
+    );
+    if (outline.isEmpty) return;
+
+    final path = Path()..moveTo(outline.first.dx, outline.first.dy);
+    for (var i = 1; i < outline.length - 1; i++) {
+      final p0 = outline[i];
+      final p1 = outline[i + 1];
+      path.quadraticBezierTo(
+        p0.dx,
+        p0.dy,
+        (p0.dx + p1.dx) / 2,
+        (p0.dy + p1.dy) / 2,
+      );
+    }
+    path.close();
+
+    final paint = Paint()
+      ..color = Color(colorValue)
+      ..style = PaintingStyle.fill;
+    canvas.drawPath(path, paint);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     for (final stroke in strokes) {
-      if (stroke.points.isEmpty) continue;
-      final vectors = stroke.points
-          .map(
-            (p) => PointVector(
-              p.x * scaleX,
-              p.y * scaleY,
-              p.pressure,
-            ),
-          )
-          .toList();
-
-      final outline = getStroke(
-        vectors,
-        options: StrokeOptions(
-          size: stroke.strokeWidth * ((scaleX + scaleY) / 2) * 1.6,
-          thinning: 0.45,
-          smoothing: 0.5,
-          streamline: 0.5,
-          simulatePressure: false,
-          isComplete: true,
-        ),
+      _paintStroke(canvas, stroke.points, stroke.colorValue, stroke.strokeWidth);
+    }
+    if (activePoints != null && activePoints!.isNotEmpty) {
+      _paintStroke(
+        canvas,
+        activePoints!,
+        activeColorValue ?? 0xFF1E2022,
+        activeStrokeWidth ?? 2.8,
       );
-      if (outline.isEmpty) continue;
-
-      final path = Path()..moveTo(outline.first.dx, outline.first.dy);
-      for (var i = 1; i < outline.length - 1; i++) {
-        final p0 = outline[i];
-        final p1 = outline[i + 1];
-        path.quadraticBezierTo(
-          p0.dx,
-          p0.dy,
-          (p0.dx + p1.dx) / 2,
-          (p0.dy + p1.dy) / 2,
-        );
-      }
-      path.close();
-
-      final paint = Paint()
-        ..color = Color(stroke.colorValue)
-        ..style = PaintingStyle.fill;
-      canvas.drawPath(path, paint);
     }
   }
 
   @override
   bool shouldRepaint(covariant InkStrokesPainter oldDelegate) {
     return oldDelegate.strokes != strokes ||
+        oldDelegate.activePoints != activePoints ||
+        oldDelegate.activeColorValue != activeColorValue ||
+        oldDelegate.activeStrokeWidth != activeStrokeWidth ||
         oldDelegate.scaleX != scaleX ||
         oldDelegate.scaleY != scaleY;
   }
