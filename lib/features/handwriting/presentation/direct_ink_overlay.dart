@@ -47,11 +47,12 @@ class _DirectInkOverlayState extends State<DirectInkOverlay> {
   static const Uuid _uuid = Uuid();
 
   final GlobalKey _overlayKey = GlobalKey();
-  final Set<int> _activePointers = {};
+  final Set<int> _activeTouchPointers = {};
   final List<InkStroke> _strokes = [];
   final ValueNotifier<int> _paintTick = ValueNotifier<int>(0);
   final List<InkPoint> _currentPoints = [];
   int? _activePointer;
+  PointerDeviceKind? _activePointerKind;
   Offset? _downPos;
   bool _isDrawing = false;
   bool _isRecognizing = false;
@@ -73,28 +74,59 @@ class _DirectInkOverlayState extends State<DirectInkOverlay> {
       return false;
     }
     if (_isStylus(event)) return true;
-    return widget.writeWithFinger && _activePointers.length <= 1;
+    return widget.writeWithFinger && _activeTouchPointers.length <= 1;
   }
 
   void _onPointerDown(PointerDownEvent event) {
-    _activePointers.add(event.pointer);
+    final stylus = _isStylus(event);
+    if (!stylus) {
+      _activeTouchPointers.add(event.pointer);
+    }
+
+    // Strict stylus palm rejection: never let accidental finger/palm touches
+    // interrupt, clear, or restart state while a stylus stroke is active.
+    if (_activePointer != null &&
+        (_activePointerKind == PointerDeviceKind.stylus ||
+            _activePointerKind == PointerDeviceKind.invertedStylus) &&
+        !stylus) {
+      return;
+    }
+
     if (!_canDraw(event)) {
       // Multi-finger touch cancels single-finger drawing cleanly to allow scroll.
-      if (!widget.readOnly && _activePointers.length > 1 && _activePointer != null) {
+      if (!widget.readOnly &&
+          _activePointer != null &&
+          _activePointerKind == PointerDeviceKind.touch &&
+          _activeTouchPointers.length > 1) {
         setState(() {
           _activePointer = null;
+          _activePointerKind = null;
           _downPos = null;
           _currentPoints.clear();
           _isDrawing = _strokes.isNotEmpty;
         });
         _paintTick.value++;
+        if (_strokes.isNotEmpty) {
+          _commitTimer?.cancel();
+          _commitTimer =
+              Timer(const Duration(milliseconds: 1400), _commitStrokes);
+        }
+      } else if (_activePointer == null &&
+          _strokes.isEmpty &&
+          _isDrawing &&
+          !_isRecognizing) {
+        // Self-healing guard so accidental touch never leaves _isDrawing stuck.
+        setState(() => _isDrawing = false);
       }
       return;
     }
 
+    if (_isRecognizing) return;
+
     unawaited(DigitalInkService.warmUp());
     _commitTimer?.cancel();
     _activePointer = event.pointer;
+    _activePointerKind = event.kind;
     _downPos = event.localPosition;
     _currentPoints
       ..clear()
@@ -137,11 +169,12 @@ class _DirectInkOverlayState extends State<DirectInkOverlay> {
   }
 
   void _onPointerEnd(PointerEvent event) {
-    _activePointers.remove(event.pointer);
+    _activeTouchPointers.remove(event.pointer);
     if (event.pointer != _activePointer) return;
 
     final wasDrawing = _isDrawing;
     _activePointer = null;
+    _activePointerKind = null;
     _downPos = null;
 
     if (wasDrawing && _currentPoints.length >= 2) {
@@ -159,30 +192,47 @@ class _DirectInkOverlayState extends State<DirectInkOverlay> {
     } else {
       _currentPoints.clear();
       _paintTick.value++;
-      if (_isDrawing != _strokes.isNotEmpty) {
-        setState(() => _isDrawing = _strokes.isNotEmpty);
+      if (_strokes.isNotEmpty) {
+        // Restart commit timer after a short tap so prior strokes don't freeze.
+        _commitTimer?.cancel();
+        _commitTimer =
+            Timer(const Duration(milliseconds: 1400), _commitStrokes);
+      } else if (_isDrawing) {
+        setState(() => _isDrawing = false);
       }
     }
   }
 
   Future<void> _commitStrokes() async {
-    if (_strokes.isEmpty || !mounted) return;
+    if (_isRecognizing || _strokes.isEmpty || !mounted) return;
 
     final committed = List<InkStroke>.from(_strokes);
     final size = _overlayKey.currentContext?.size ?? const Size(320, 180);
 
-    if (widget.mode == HandwritingMode.convertToText) {
-      // Keep strokes visible during recognition so the page never flashes blank.
-      setState(() => _isRecognizing = true);
-      final res = await DigitalInkService.recognizeStrokes(
-        committed,
-        writingWidth: size.width,
-        writingHeight: size.height,
-      );
-      if (!mounted) return;
+    try {
+      if (widget.mode == HandwritingMode.convertToText) {
+        // Keep strokes visible during recognition so the page never flashes blank.
+        setState(() => _isRecognizing = true);
+        final res = await DigitalInkService.recognizeStrokes(
+          committed,
+          writingWidth: size.width,
+          writingHeight: size.height,
+        );
+        if (!mounted) return;
 
-      final text = res.text.trim();
-      if (res.isSuccess && text.isNotEmpty) {
+        final text = res.text.trim();
+        if (res.isSuccess && text.isNotEmpty) {
+          setState(() {
+            _strokes.clear();
+            _currentPoints.clear();
+            _isDrawing = false;
+            _isRecognizing = false;
+          });
+          _paintTick.value++;
+          await widget.onCommitText(text);
+          return;
+        }
+
         setState(() {
           _strokes.clear();
           _currentPoints.clear();
@@ -190,62 +240,59 @@ class _DirectInkOverlayState extends State<DirectInkOverlay> {
           _isRecognizing = false;
         });
         _paintTick.value++;
-        await widget.onCommitText(text);
-        return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 2),
+            content: Text(
+              res.errorMessage ??
+                  'Testo non riconosciuto: salvato come calligrafia.',
+            ),
+          ),
+        );
+        // Fallback to keeping the ink block so strokes are never lost.
+      } else {
+        setState(() {
+          _strokes.clear();
+          _currentPoints.clear();
+          _isDrawing = false;
+        });
+        _paintTick.value++;
       }
 
-      setState(() {
-        _strokes.clear();
-        _currentPoints.clear();
-        _isDrawing = false;
-        _isRecognizing = false;
-      });
-      _paintTick.value++;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 2),
-          content: Text(
-            res.errorMessage ??
-                'Testo non riconosciuto: salvato come calligrafia.',
-          ),
-        ),
+      final cropped = _cropVertically(committed, size.width);
+      final block = HandwritingStrokeBlock(
+        id: _uuid.v4(),
+        strokes: cropped.strokes,
+        recognizedText: '',
+        canvasWidth: cropped.width,
+        canvasHeight: cropped.height,
+        createdAt: DateTime.now(),
       );
-      // Fallback to keeping the ink block so strokes are never lost.
-    } else {
-      setState(() {
-        _strokes.clear();
-        _currentPoints.clear();
-        _isDrawing = false;
-      });
-      _paintTick.value++;
-    }
+      await widget.onCommitInkBlock(block);
 
-    final cropped = _cropVertically(committed, size.width);
-    final block = HandwritingStrokeBlock(
-      id: _uuid.v4(),
-      strokes: cropped.strokes,
-      recognizedText: '',
-      canvasWidth: cropped.width,
-      canvasHeight: cropped.height,
-      createdAt: DateTime.now(),
-    );
-    await widget.onCommitInkBlock(block);
-
-    // Run OCR silently in background without blocking subsequent pen input.
-    if (widget.onBackgroundRecognized != null) {
-      unawaited(
-        DigitalInkService.recognizeStrokes(
-          committed,
-          writingWidth: size.width,
-          writingHeight: size.height,
-        ).then((bg) async {
-          final rec = bg.text.trim();
-          if (bg.isSuccess && rec.isNotEmpty) {
-            await widget.onBackgroundRecognized!(block.id, rec);
-          }
-        }),
-      );
+      // Run OCR silently in background without blocking subsequent pen input.
+      if (widget.onBackgroundRecognized != null) {
+        unawaited(
+          DigitalInkService.recognizeStrokes(
+            committed,
+            writingWidth: size.width,
+            writingHeight: size.height,
+          ).then((bg) async {
+            final rec = bg.text.trim();
+            if (bg.isSuccess && rec.isNotEmpty) {
+              await widget.onBackgroundRecognized!(block.id, rec);
+            }
+          }),
+        );
+      }
+    } finally {
+      if (mounted && _isRecognizing) {
+        setState(() {
+          _isRecognizing = false;
+          _isDrawing = _strokes.isNotEmpty;
+        });
+      }
     }
   }
 

@@ -558,6 +558,12 @@ class ActiveEditorNotifier extends StateNotifier<ActiveEditorSession> {
     }
   }
 
+  void clearAll() {
+    if (state.sheetKey != null) {
+      state = state.copyWith(clearSheet: true);
+    }
+  }
+
   void notifyTyping() {
     state = state.copyWith(typingSequence: state.typingSequence + 1);
   }

@@ -31,8 +31,41 @@ import 'layouts/two_sheets_layout.dart';
 import 'widgets/formatting_toolbar.dart';
 
 /// Main planner screen supporting single/dual panes, all 5 layouts, and customizable top bar.
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  bool _hasTextInputFocus = false;
+
+  bool _computeTextFocus() {
+    final focus = FocusManager.instance.primaryFocus;
+    return focus != null && focus is! FocusScopeNode;
+  }
+
+  void _handleFocusChange() {
+    final has = _computeTextFocus();
+    if (has != _hasTextInputFocus && mounted) {
+      setState(() => _hasTextInputFocus = has);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _hasTextInputFocus = _computeTextFocus();
+    FocusManager.instance.addListener(_handleFocusChange);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeListener(_handleFocusChange);
+    super.dispose();
+  }
 
   Future<void> _pickDate(
     BuildContext context,
@@ -254,12 +287,18 @@ class HomeScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
     final planners = ref.watch(plannersProvider);
     final activePlanner = ref.watch(activePlannerProvider);
     final effective = ref.watch(effectiveSettingsProvider(activePlanner.id));
     final nav = ref.watch(navigationProvider);
+    final activeEditor = ref.watch(activeEditorProvider);
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final shouldInterceptBack = _hasTextInputFocus ||
+        activeEditor.sheetKey != null ||
+        keyboardOpen ||
+        nav.isResizingSheets;
 
     final secondaryPlanner = planners.firstWhere(
       (p) => p.id == nav.secondaryPlannerId,
@@ -309,6 +348,8 @@ class HomeScreen extends ConsumerWidget {
             ref.read(navigationProvider.notifier).setResizingSheets(false);
           } else {
             FocusManager.instance.primaryFocus?.unfocus();
+            SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+            ref.read(activeEditorProvider.notifier).clearAll();
           }
         },
       },
@@ -324,7 +365,24 @@ class HomeScreen extends ConsumerWidget {
                 );
           }
         },
-        child: Scaffold(
+        child: PopScope(
+          canPop: !shouldInterceptBack,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            if (_scaffoldKey.currentState?.isDrawerOpen == true) {
+              _scaffoldKey.currentState?.closeDrawer();
+              return;
+            }
+            if (nav.isResizingSheets) {
+              ref.read(navigationProvider.notifier).setResizingSheets(false);
+              return;
+            }
+            FocusManager.instance.primaryFocus?.unfocus();
+            SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+            ref.read(activeEditorProvider.notifier).clearAll();
+          },
+          child: Scaffold(
+            key: _scaffoldKey,
           appBar: AppBar(
             titleSpacing: 8,
             title: Row(
@@ -753,6 +811,7 @@ class HomeScreen extends ConsumerWidget {
               ],
             ),
           ),
+        ),
         ),
       ),
     );
