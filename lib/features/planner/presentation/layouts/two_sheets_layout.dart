@@ -27,8 +27,37 @@ class TwoSheetsLayout extends ConsumerStatefulWidget {
   ConsumerState<TwoSheetsLayout> createState() => _TwoSheetsLayoutState();
 }
 
-class _TwoSheetsLayoutState extends ConsumerState<TwoSheetsLayout> {
+class _TwoSheetsLayoutState extends ConsumerState<TwoSheetsLayout>
+    with WidgetsBindingObserver {
   final Map<String, GlobalKey> _slotKeys = {};
+  bool _keyboardOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (!mounted) return;
+    final view = View.of(context);
+    final inset = view.viewInsets.bottom / view.devicePixelRatio;
+    final nowOpen = inset > 60.0;
+    if (_keyboardOpen && !nowOpen) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      ref.read(activeEditorProvider.notifier).clearAll();
+    }
+    if (nowOpen != _keyboardOpen) {
+      setState(() => _keyboardOpen = nowOpen);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   GlobalKey _keyFor(String dateKey) =>
       _slotKeys.putIfAbsent(dateKey, GlobalKey.new);
@@ -59,7 +88,8 @@ class _TwoSheetsLayoutState extends ConsumerState<TwoSheetsLayout> {
     final activeSheetKey = ref.watch(
       activeEditorProvider.select((s) => s.sheetKey),
     );
-    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 60;
+    final keyboardOpen = _keyboardOpen ||
+        (activeSheetKey != null && activeSheetKey.plannerId == widget.planner.id);
 
     int? focusedIndex;
     if (keyboardOpen &&

@@ -32,7 +32,7 @@ class MonthlyLayout extends ConsumerStatefulWidget {
 }
 
 class _MonthlyLayoutState extends ConsumerState<MonthlyLayout>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   static const double _rowHeight = 32.0;
   static const double _minGridHeight = _rowHeight; // 1 week (1 row)
   static const double _maxGridHeight = _rowHeight * 6; // full month (6 rows)
@@ -48,10 +48,12 @@ class _MonthlyLayoutState extends ConsumerState<MonthlyLayout>
   late final AnimationController _expandController;
   _CalendarSpanMode _spanMode = _CalendarSpanMode.month;
   bool _isDragging = false;
+  bool _keyboardOpen = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _expandController = AnimationController(
       vsync: this,
       value: _monthValue,
@@ -60,7 +62,23 @@ class _MonthlyLayoutState extends ConsumerState<MonthlyLayout>
   }
 
   @override
+  void didChangeMetrics() {
+    if (!mounted) return;
+    final view = View.of(context);
+    final inset = view.viewInsets.bottom / view.devicePixelRatio;
+    final nowOpen = inset > 60.0;
+    if (_keyboardOpen && !nowOpen) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      ref.read(activeEditorProvider.notifier).clearAll();
+    }
+    if (nowOpen != _keyboardOpen) {
+      setState(() => _keyboardOpen = nowOpen);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _expandController.dispose();
     super.dispose();
   }
@@ -155,7 +173,14 @@ class _MonthlyLayoutState extends ConsumerState<MonthlyLayout>
 
     final monthTitle =
         '${CalendarUtils.monthName(selected.month)} ${selected.year}';
-    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 60;
+    final selectedDateKey = CalendarUtils.dateKey(selected);
+    final activeSheetKey = ref.watch(
+      activeEditorProvider.select((s) => s.sheetKey),
+    );
+    final isEditingThisSheet = activeSheetKey != null &&
+        activeSheetKey.plannerId == widget.planner.id &&
+        activeSheetKey.dateKey == selectedDateKey;
+    final keyboardOpen = _keyboardOpen || isEditingThisSheet;
 
     return AnimatedBuilder(
       animation: _expandController,
